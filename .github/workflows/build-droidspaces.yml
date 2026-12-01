@@ -38,7 +38,7 @@ jobs:
       - name: Build kernel
         run: |
           if [ "${{ github.event.inputs.with_ksu }}" = "true" ]; then
-            bash build.sh --with-ksu
+            bash build.sh --with-ksu KBUILD_LDFLAGS="-EL --build-id=none"
           else
             bash build.sh
           fi
