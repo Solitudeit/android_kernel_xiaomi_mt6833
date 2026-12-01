@@ -8,18 +8,9 @@ on:
         required: false
         default: "false"
 
-jobs:
-
-  # 修复 build.sh 与 ZyC-clang 22 的兼容性问题：
-  # 1) build.sh 缺 LLVM=1 时的 LDFLAGS，vdso 链接行会变成孤立的 "-EL" 报错
-  # 2) 新版 clang 对 4.14 旧代码报 const-init 错误（KCFG 对应处理）
-  patch-buildsh:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Placeholder
-        run: echo "see main job"
-
-  build:
+- name: Build kernel
+        run: |
+          if [ "${{ github.event.inputs.with_ksu }}" = "true" ]; then
 
   build:
     runs-on: ubuntu-latest
@@ -49,13 +40,12 @@ jobs:
 
       - name: Fix build.sh compatibility (vdso linker flags for ZyC clang 22)
         run: |
-          # build.sh 的 vdso 链接行缺 LLVM=1 时的链接器参数，导致 "-EL: not found"（Error 127）
-          # 在 build 命令后追加 KBUILD_LDFLAGS 修正，同时为 4.14 加内核字符串
-          sed -i 's|^\tImage.gz dtbs; \\$|\tKBUILD_LDFLAGS="-EL --build-id=none" \\\n\tImage.gz dtbs; \\|' build.sh
-          sed -i 's|EXTRAVERSION =|EXTRAVERSION = -droidspaces|' Makefile
+          # build.sh 的 vdso 链接行缺链接器参数，LLVM=1 下变成孤立的 "-EL"（Error 127）
+          # 修复：在编译命令的 "Image.gz dtbs" 前插入 KBUILD_LDFLAGS
+          sed -i 's/Image.gz dtbs; \\$/KBUILD_LDFLAGS="-EL --build-id=none" \\\n\t\tImage.gz dtbs; \\/' build.sh
           grep -n 'KBUILD_LDFLAGS' build.sh
           echo '===== build.sh 修复后编译段 ====='
-          sed -n '95,105p' build.sh
+          sed -n '95,106p' build.sh
 
       - name: Build kernel
         run: |
