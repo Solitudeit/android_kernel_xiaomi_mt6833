@@ -21,7 +21,7 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y ccache zip patch wget curl git python3 build-essential libssl-dev libelf-dev bc
+          sudo apt-get install -y ccache zip patch wget curl git python3 build-essential libssl-dev libelf-dev bc libxml2 libxml2-dev
 
       - name: Apply Droidspaces official patch (non-GKI)
         run: |
