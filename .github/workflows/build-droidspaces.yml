@@ -8,7 +8,12 @@ on:
         required: false
         default: "false"
 
-- name: Build kernel
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Build kernel
         run: |
           if [ "${{ github.event.inputs.with_ksu }}" = "true" ]; then
 
