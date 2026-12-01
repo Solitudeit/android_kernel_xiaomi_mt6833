@@ -23,9 +23,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ccache zip patch wget curl git python3 build-essential libssl-dev libelf-dev bc
 
-      - name: Apply Droidspaces official patches (non-GKI)
+      - name: Apply Droidspaces official patch (non-GKI)
         run: |
-          # 注：camellia 内核树无 xt_qtaguid 驱动（实测 404），01 号补丁不适用，跳过
+          # camellia 内核树无 xt_qtaguid 驱动（实测 404），01 号补丁不适用，只打 02 号
           curl -fL -o 02-cgroup-prefix.patch "https://raw.githubusercontent.com/ravindu644/Droidspaces-OSS/main/Documentation/resources/kernel-patches/non-GKI/02.fix_restore%20cgroup%20file%20prefix%20handling%20.patch"
           patch -p1 < 02-cgroup-prefix.patch
 
@@ -33,16 +33,23 @@ jobs:
         run: |
           cat droidspaces.config >> arch/arm64/configs/everpal_defconfig
           echo "===== defconfig 尾部预览 ====="
-          tail -n 80 arch/arm64/configs/everpal_defconfig
+          tail -n 20 arch/arm64/configs/everpal_defconfig
 
-      - name: Fix build.sh compatibility (vdso linker flags for ZyC clang 22)
+      - name: Fix arm64 Makefile for LLVM toolchain
         run: |
-          # build.sh 的 vdso 链接行缺链接器参数，LLVM=1 下变成孤立的 "-EL"（Error 127）
-          # 修复：在编译命令的 "Image.gz dtbs" 前插入 KBUILD_LDFLAGS
-          sed -i 's/Image.gz dtbs; \\$/KBUILD_LDFLAGS="-EL --build-id=none" \\\n\t\tImage.gz dtbs; \\/' build.sh
-          grep -n 'KBUILD_LDFLAGS' build.sh
-          echo '===== build.sh 修复后编译段 ====='
-          sed -n '95,106p' build.sh
+          # 4.14 的 arch/arm64/Makefile 里有给 GNU binutils 的旧参数：
+          #   AS += -EL / LD += -EL / LDFLAGS += -maarch64linux
+          # LLVM 的 ld.lld 不认这些，会让 vdso 链接退化成 "-EL: not found"
+          sed -i '/^AS[[:space:]]*+= -EL$/d' arch/arm64/Makefile
+          sed -i '/^LD[[:space:]]*+= -EL$/d' arch/arm64/Makefile
+          sed -i '/^LDFLAGS[[:space:]]*+= -maarch64linux$/d' arch/arm64/Makefile
+          sed -i '/^AS[[:space:]]*+= -EB$/d' arch/arm64/Makefile
+          sed -i '/^LD[[:space:]]*+= -EB$/d' arch/arm64/Makefile
+          sed -i '/^LDFLAGS[[:space:]]*+= -maarch64linuxb$/d' arch/arm64/Makefile
+          echo "===== 清理结果（应显示 OK）====="
+          grep -n -- '-EL\|-EB\|maarch64linux' arch/arm64/Makefile || echo "OK: 已清理干净"
+          # 强制所有 make 调用使用 lld，避免 LD 变量为空
+          echo "MAKEFLAGS=LD=ld.lld" >> "$GITHUB_ENV"
 
       - name: Build kernel
         run: |
