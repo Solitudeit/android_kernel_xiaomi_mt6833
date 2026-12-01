@@ -21,7 +21,11 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y ccache zip patch wget curl git python3 build-essential libssl-dev libelf-dev bc libxml2 libxml2-dev
+          sudo apt-get install -y ccache zip patch wget curl git python3 build-essential libssl-dev libelf-dev bc
+          # Ubuntu 24.04 把 libxml2 改名为 libxml2t64；两个都试，装不上也不中断
+          sudo apt-get install -y libxml2t64 || sudo apt-get install -y libxml2 || true
+          sudo ldconfig
+          ls /usr/lib/x86_64-linux-gnu/libxml2.so* 2>/dev/null || echo "WARN: libxml2 未安装"
 
       - name: Apply Droidspaces official patch (non-GKI)
         run: |
