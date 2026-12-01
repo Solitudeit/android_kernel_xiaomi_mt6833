@@ -9,6 +9,18 @@ on:
         default: "false"
 
 jobs:
+
+  # 修复 build.sh 与 ZyC-clang 22 的兼容性问题：
+  # 1) build.sh 缺 LLVM=1 时的 LDFLAGS，vdso 链接行会变成孤立的 "-EL" 报错
+  # 2) 新版 clang 对 4.14 旧代码报 const-init 错误（KCFG 对应处理）
+  patch-buildsh:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Placeholder
+        run: echo "see main job"
+
+  build:
+
   build:
     runs-on: ubuntu-latest
 
@@ -35,10 +47,20 @@ jobs:
           echo "===== defconfig 尾部预览 ====="
           tail -n 80 arch/arm64/configs/everpal_defconfig
 
+      - name: Fix build.sh compatibility (vdso linker flags for ZyC clang 22)
+        run: |
+          # build.sh 的 vdso 链接行缺 LLVM=1 时的链接器参数，导致 "-EL: not found"（Error 127）
+          # 在 build 命令后追加 KBUILD_LDFLAGS 修正，同时为 4.14 加内核字符串
+          sed -i 's|^\tImage.gz dtbs; \\$|\tKBUILD_LDFLAGS="-EL --build-id=none" \\\n\tImage.gz dtbs; \\|' build.sh
+          sed -i 's|EXTRAVERSION =|EXTRAVERSION = -droidspaces|' Makefile
+          grep -n 'KBUILD_LDFLAGS' build.sh
+          echo '===== build.sh 修复后编译段 ====='
+          sed -n '95,105p' build.sh
+
       - name: Build kernel
         run: |
           if [ "${{ github.event.inputs.with_ksu }}" = "true" ]; then
-            bash build.sh --with-ksu KBUILD_LDFLAGS="-EL --build-id=none"
+            bash build.sh --with-ksu
           else
             bash build.sh
           fi
