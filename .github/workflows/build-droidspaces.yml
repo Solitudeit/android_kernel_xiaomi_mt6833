@@ -1,0 +1,52 @@
+name: Build AquaKernel with Droidspaces
+
+on:
+  workflow_dispatch:
+    inputs:
+      with_ksu:
+        description: "集成 ReSukiSU 内核 root。你的 root 是 Magisk（ramdisk patch），必须选 false！"
+        required: false
+        default: "false"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout kernel source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 100
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ccache zip patch wget curl git python3 build-essential libssl-dev libelf-dev bc
+
+      - name: Apply Droidspaces official patches (non-GKI)
+        run: |
+          curl -fL -o 01-qtaguid.patch "https://raw.githubusercontent.com/ravindu644/Droidspaces-OSS/main/Documentation/resources/kernel-patches/non-GKI/01.fix_kernel_panic_in_xt_qtaguid.patch"
+          curl -fL -o 02-cgroup-prefix.patch "https://raw.githubusercontent.com/ravindu644/Droidspaces-OSS/main/Documentation/resources/kernel-patches/non-GKI/02.fix_restore%20cgroup%20file%20prefix%20handling%20.patch"
+          patch -p1 < 01-qtaguid.patch
+          patch -p1 < 02-cgroup-prefix.patch
+
+      - name: Append Droidspaces options to everpal_defconfig
+        run: |
+          cat droidspaces.config >> arch/arm64/configs/everpal_defconfig
+          echo "===== defconfig 尾部预览 ====="
+          tail -n 80 arch/arm64/configs/everpal_defconfig
+
+      - name: Build kernel
+        run: |
+          if [ "${{ github.event.inputs.with_ksu }}" = "true" ]; then
+            bash build.sh --with-ksu
+          else
+            bash build.sh
+          fi
+
+      - name: Upload AnyKernel3 flashable zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: AquaKernel-droidspaces
+          path: AquaKernel-*.zip
+          if-no-files-found: error
