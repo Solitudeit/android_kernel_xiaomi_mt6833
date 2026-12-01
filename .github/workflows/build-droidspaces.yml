@@ -8,15 +8,6 @@ on:
         required: false
         default: "false"
 
-jobs:
-  build:
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Build kernel
-        run: |
-          if [ "${{ github.event.inputs.with_ksu }}" = "true" ]; then
-
   build:
     runs-on: ubuntu-latest
 
